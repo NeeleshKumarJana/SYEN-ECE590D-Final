@@ -11,7 +11,36 @@ In this demo, I write **WHAT IS AN LLM** one letter at a time and draw **∞** t
 
 https://github.com/user-attachments/assets/f9e03071-6291-4191-beaa-84c9d51b0c50
 
-> **Public source release.** The embedded CNN, classifier code and evaluation predictions are included. The author’s motion traces, derived template banks and personal gesture files are excluded. An already-programmed ASK1 board can stream its Joint predictions directly to Studio. The original personalized model requires the separate data described below.
+> **Public source release.** The training source, deployed CNN, classifier code and evaluation predictions are included. The author’s motion traces, derived template banks and personal gesture files are excluded. An already-programmed ASK1 board can stream its Joint predictions directly to Studio. The original personalized model requires the separate data described below.
+
+## How SYEN recognizes a letter
+
+### 1. Train a smaller network for the pen
+
+I trained a 13-channel Transformer on OnHW-chars, then used its predictions alongside the true labels to train a six-channel residual CNN. The student has 228,660 parameters and takes only acceleration and angular velocity. The Teensy runs the CNN with integer weights. [Training, distillation and export](training/README.md)
+
+### 2. Adapt to my handwriting
+
+The sensor on my pen moves differently from the OnHW recording setup. Grip, mounting angle and writing speed all affect the signal. I recorded 12 examples of each capital across four sessions. Dynamic time warping (DTW) aligns a new stroke with those examples even when the same movement takes longer. It produces one score per letter. [How the 312 strokes were evaluated](docs/EVALUATION.md)
+
+### 3. Combine the signals on the Teensy
+
+The board takes 128 features from the frozen CNN and appends the 26 DTW scores. The Joint classifier maps these 154 inputs through hidden layers of 64 and 32 units to 26 capitals. At startup the Teensy makes 40 updates to the Joint output layer’s 858 parameters using cached examples. Each new stroke then produces a letter over USB. [On-board classifier](firmware/SyenFeatures/Adapt.h)
+
+**Studio.** By default, Studio displays the Teensy’s Joint prediction. With the optional 362-stroke bank loaded, Studio scores the 48 × 6 trace using kernel ridge regression, adds 0.10 to the board’s candidate and displays the highest-scoring letter. This can change the result. A separate IMU matcher detects ∞. Qwen runs locally through Ollama.
+
+## Results and scope
+
+| Experiment | Result | Evaluation |
+| --- | ---: | --- |
+| Transformer teacher | 66.79% | Reported OnHW fold 0, 52 classes |
+| Supervised student | 67.32% | Same benchmark, trained with labels alone |
+| Distilled student | 70.70% | Reported OnHW fold 0, 7,956 recordings, 52 classes |
+| Full INT8 LiteRT benchmark | 70.27% | Separate export from the one used for the Teensy weights |
+| Joint classifier | **256/312 (82.1%)** | Offline four-session replay, one writer, 26 capitals |
+| Teensy processing | **95.5 ms median** | 50 live captures, excludes acquisition and response generation |
+
+Distillation improved the student by 3.38 percentage points on OnHW. The OnHW and personal experiments have different writers and class counts. The session result measures the Joint design on held-out strokes. The complete 362-example Studio model still needs independent evaluation. See [experimental protocol](docs/EVALUATION.md).
 
 ## Verify without a pen
 
@@ -45,27 +74,7 @@ Without Bank.h the host test trains on temporary synthetic data to check the cod
 
 ## Restoring a personalized build
 
-For a fresh board build, supply the matching normalization header as described in [hardware setup](docs/HARDWARE.md). Place the original `strokes.npz` and `extra.npz` under `experiments/`. Run `python experiments/study.py` and `python experiments/kernel.py`. Copy the generated `experiments/results/Bank.h` into `firmware/SyenFeatures/` and `experiments/results/letters.npz` into `studio/` before flashing and restarting. Keep these files local. Without these data, you can still run the public checks above.
-
-## Recognition pipeline
-
-**Training.** A 13-channel Transformer trained on OnHW provides soft targets for a six-channel residual CNN. The student uses acceleration and angular velocity, with 228,660 parameters. The firmware embeds integer CNN weights. See [training scope](training/README.md) for source availability.
-
-**Personalization.** The board extracts a 128-value CNN representation and 26 dynamic time warping (DTW) scores. It concatenates those vectors into a 154-input classifier with hidden layers of 64 and 32 units and 26 outputs. On startup, the board runs 40 gradient updates on each classifier's last layer using cached activations. The Joint output layer has 858 trainable parameters. The CNN remains frozen.
-
-**Studio.** By default, Studio displays the Teensy’s Joint prediction. With the optional 362-stroke bank loaded, Studio scores the 48 × 6 trace using kernel ridge regression, adds 0.10 to the board’s candidate and displays the highest-scoring letter. This can change the result. A separate IMU matcher detects ∞. Qwen runs locally through Ollama.
-
-## Results and scope
-
-| Experiment | Result | Evaluation |
-| --- | ---: | --- |
-| Distilled student | 70.70% | Reported OnHW fold 0, 7,956 recordings, 52 classes |
-| INT8 LiteRT export | 70.27% | Same OnHW benchmark, reported separately from the board |
-| Five-letter transfer pilot | 8 to 15 correct out of 20 | Same held-out strokes before and after fitting a personal head |
-| Joint classifier | **256/312 (82.1%)** | Offline four-session replay, one writer, 26 capitals |
-| Teensy processing | **95.5 ms median** | 50 live captures, excludes acquisition and response generation |
-
-The OnHW and personal experiments have different writers and class counts. The session result measures the Joint design on held-out strokes. The complete 362-example Studio model still needs independent evaluation. See [experimental protocol](docs/EVALUATION.md).
+For a fresh board build, generate the normalization header from the included configuration as described in [hardware setup](docs/HARDWARE.md). Place the original `strokes.npz` and `extra.npz` under `experiments/`. Run `python experiments/study.py` and `python experiments/kernel.py`. Copy the generated `experiments/results/Bank.h` into `firmware/SyenFeatures/` and `experiments/results/letters.npz` into `studio/` before flashing and restarting. Keep these files local. Without these data, you can still run the public checks above.
 
 ## Source map
 

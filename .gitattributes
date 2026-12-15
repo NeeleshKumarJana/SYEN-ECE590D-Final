@@ -1,0 +1,5 @@
+firmware/SyenFeatures/*.h linguist-language=C++
+firmware/SyenFeatures/*.ino linguist-language=C++
+firmware/SyenFeatures/Weights.h linguist-generated=true
+firmware/SyenFeatures/Expected.h linguist-generated=true
+*.tflite binary
