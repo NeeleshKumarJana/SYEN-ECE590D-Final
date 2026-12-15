@@ -3,7 +3,13 @@
 
 Neelesh Kumar Jana · UMass Amherst · ECE 590D On-Device Deep Learning
 
-SYEN recognizes one handwritten capital at a time using pen motion. A Teensy 4.1 runs a quantized CNN and compares the stroke with the writer’s own motion templates. The board outputs a letter over USB. Studio displays the predictions, refines the letter locally and can submit a question to Qwen when the writer draws ∞.
+I built SYEN to recognize handwriting from the motion of a pen. For each capital letter, the Teensy 4.1 combines features from a quantized CNN with dynamic time warping (DTW) distances to my recorded strokes. It sends its prediction to Studio over USB.
+
+## Live demonstration
+
+In this demo, I write **WHAT IS AN LLM** one letter at a time and draw **∞** to send the question to Qwen. The answer appears in Studio at about **2:50**.
+
+https://github.com/user-attachments/assets/f9e03071-6291-4191-beaa-84c9d51b0c50
 
 > **Public source release.** The embedded CNN, classifier code and evaluation predictions are included. The author’s motion traces, derived template banks and personal gesture files are excluded. An already-programmed ASK1 board can stream its Joint predictions directly to Studio. The original personalized model requires the separate data described below.
 
@@ -47,7 +53,7 @@ For a fresh board build, supply the matching normalization header as described i
 
 **Personalization.** The board extracts a 128-value CNN representation and 26 dynamic time warping (DTW) scores. It concatenates those vectors into a 154-input classifier with hidden layers of 64 and 32 units and 26 outputs. On startup, the board runs 40 gradient updates on each classifier's last layer using cached activations. The Joint output layer has 858 trainable parameters. The CNN remains frozen.
 
-**Studio.** The application receives the board prediction and a normalized 48 × 6 trace. A kernel ridge classifier uses 362 examples and adds 0.10 to the Joint prediction's score before choosing the maximum. A separate IMU matcher handles infinity. Qwen runs locally through Ollama on the host.
+**Studio.** By default, Studio displays the Teensy’s Joint prediction. With the optional 362-stroke bank loaded, Studio scores the 48 × 6 trace using kernel ridge regression, adds 0.10 to the board’s candidate and displays the highest-scoring letter. This can change the result. A separate IMU matcher detects ∞. Qwen runs locally through Ollama.
 
 ## Results and scope
 
