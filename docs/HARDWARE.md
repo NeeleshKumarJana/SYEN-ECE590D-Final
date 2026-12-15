@@ -15,14 +15,16 @@ If Studio reports a connected ASK1 board, skip reflashing. A question mark sent 
 
 ## Fresh build
 
-First restore Bank.h using the README. The sketch also requires the generated file `firmware/SyenFeatures/LocalHead.h`. If it is missing, copy it from the working ASK1 sketch or generate it from the original project in PowerShell.
+From the repository root, generate the normalization header using the included OnHW configuration.
 
 ```powershell
-$env:SYEN_ROOT = 'C:\Syen_590D'
+$env:SYEN_ROOT = (Resolve-Path .\training).Path
 python firmware/prepare.py
 ```
 
-The generator reads `configs/onhw_fold0_trainval.json` under that root, selects channels 0, 1, 2, 6, 7 and 8, and checks the normalization and label-map fingerprint. It needs no external model file because the sketch already contains Weights.h. Without the original configuration or matching generated header, a fresh sensor build is incomplete. Never substitute arbitrary normalization values.
+The script verifies the channel statistics and label order against fingerprint `fa980606c916e012` and writes `firmware/SyenFeatures/LocalHead.h`. No OnHW recordings are needed for this step.
+
+The sketch also needs `Bank.h` from the [personalized build](../README.md#restoring-a-personalized-build). This file contains writer-specific data and is excluded from the public repository. The synthetic test bank cannot reproduce the demo.
 
 Open the extracted folder's `firmware/SyenFeatures/SyenFeatures.ino` in Arduino IDE. The reference setup used Teensy core 1.60.0, Teensy 4.1, 600 MHz and USB Serial. Keep every header alongside the sketch. Verify, upload and close Serial Monitor. The sketch uses Wire and configures both sensors at 104 Hz. The fixed capture includes a 350 ms lead-in, a 1.75 s writing interval and a 300 ms settling interval.
 
